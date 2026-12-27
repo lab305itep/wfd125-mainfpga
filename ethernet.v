@@ -123,7 +123,7 @@ module ethernet(
 	reg [15:0] ip_byte_len;
 	reg [15:0] sdram_len;
 	reg [15:0] sdram_cnt;
-	reg sdram_wait;
+	reg sdram_wait = 0;
 	reg [31:0] sdram_data;
 	reg [31:0] sdram_data_copy;
 	reg [15:0] ip_header_buf [9:0];
@@ -259,6 +259,7 @@ module ethernet(
 				rcv_byte_cnt <= 0;
 				rcv_error <= 0;
 				rready <= 1;
+				sdram_wait <= 0;
 				if (rvalid) begin	// We expect here the first byte of Layer 2 frame
 					rcv_buf[0] <= rdata;
 					state <= STATE_RECEIVE;
@@ -398,8 +399,10 @@ module ethernet(
 				case (snd_byte_cnt)
 				42 : begin 
 					tdata <= CMD_cmd[31:24];	// repeat cmd
-					sdram_read <= 1;		// read the first block word from sdram
-					sdram_wait <= 1;
+					if (!sdram_wait) begin
+						sdram_read <= 1;		// read the first block word from sdram
+						sdram_wait <= 1;
+					end
 				end
 				43 : tdata <= CMD_cmd[23:16];
 				44 : tdata <= CMD_cmd[15:8];
@@ -669,13 +672,14 @@ module ethernet(
 									ip_byte_len <= UDP_MAX_DATA + 40;
 									udp_length <= UDP_MAX_DATA + 20;
 									sdram_len <= UDP_MAX_DATA;
+									delaycnt <= DUMMY_DELAY;
 								end else begin
 									ip_byte_len <= sdram_next_cnt + 40;
 									udp_length <= sdram_next_cnt + 20;
 									sdram_len <= sdram_next_cnt;
+									delaycnt <= DUMMY_DELAY + UDP_MAX_DATA - sdram_next_cnt;	// Dynamic delay for short packets
 								end
 								state <= STATE_DELAY;
-								delaycnt <= DUMMY_DELAY;
 								next_state <= STATE_SDRAM;
 							end
 						end
