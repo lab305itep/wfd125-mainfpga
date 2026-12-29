@@ -65,6 +65,7 @@ module memory # (
     output [31:0] eth_reg_data,
     output reg [31:0] eth_sdram_data,
     output reg	  eth_sdram_valid,
+    input	  eth_new_udp_read,
    // GTP data
 	// reciever clock 125 MHz
     input         gtp_clk,
@@ -538,7 +539,12 @@ module memory # (
 					r3_armed <= 0;
 					r3_cnt <= ETH_BURST_LEN;
 				end
-				if (eth_rd_sdram || eth_wait) begin
+				if (eth_new_udp_read && r3_cnt > 0) begin	// empty FIFO on new UDP read
+					eth_wait <= 1;
+					r3_enable <= 1;	
+					r3_cnt <= r3_cnt - 1;
+					state_b <= ST_RD_EMPTY;	
+				end else if (eth_rd_sdram || eth_wait) begin
 					if (r3_cnt > 0) begin
 						if (eth_expected_adr == eth_addr[28:0]) begin	// give data
 							eth_sdram_data <= r3_data;

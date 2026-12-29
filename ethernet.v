@@ -41,25 +41,26 @@
 //////////////////////////////////////////////////////////////////////////////////
 module ethernet(
 	// general
-	input clk125,
-	input clk125_90,
-	input reset,
-	output error,
-	output reg rcvcnt,
-	output reg trcnt,
-	output [4:0] debug,
-	output [13:0] mac_status,
-	input [47:0] MAC,
-	input [31:0] IP,
-	input [15:0] PORT,
+	input clk125,		// system clock
+	input clk125_90,	// system clock phase + 90
+	input reset,		// system reset
+	output error,		// ethernet error
+	output reg rcvcnt,	// pulse receiver counter
+	output reg trcnt,	// pulse transmitter counter
+	output [4:0] debug,	// debug lines
+	output [13:0] mac_status,	// mac_status for debugging
+	input [47:0] MAC,	// Our MAC
+	input [31:0] IP,	// Our IP
+	input [15:0] PORT,	// Out listen UDP port
 	// interface to SDRAM
-	output reg [31:0] address,
-	output reg [31:0] value,
-	input [31:0] reg_data,
-	input [31:0] data,
-	input dvalid,
-	output reg reg_write = 0,
-	output reg sdram_read = 0,	
+	output reg [31:0] address,	// SDRAM or register address
+	output reg [31:0] value,	// value for register write
+	input [31:0] reg_data,		// register read value
+	input [31:0] data,		// SDRAM read data
+	input dvalid,			// SDRAM data valid
+	output reg reg_write = 0,	// pulse to write register
+	output reg sdram_read = 0,	// pulse to read one word from SDRAM
+	output reg new_udp_read = 0,	// pulse to invalidate SDRAM FIFO on new UDP read
 	// PHY interface
 	input rgmii_rx_clk,
 	input [3:0] rgmii_rxd,
@@ -131,6 +132,7 @@ module ethernet(
 	reg [15:0] IP_IDcnt = 0;
 	reg [31:0] sdram_send_cnt = 0;
 	reg [31:0] sdram_next_cnt = 0;
+	reg new_udp = 0;
 	reg [15:0] udp_length = 0;
 	wire [47:0] src_MAC;
 	wire [47:0] dst_MAC;
@@ -251,9 +253,11 @@ module ethernet(
 		tlast <= 0;
 		reg_write <= 0;
 		sdram_read <= 0;
+		new_udp_read <= 0;
 		
 		if (reset) begin 
 			state <= STATE_IDLE;
+			new_udp <= 0;
 		end else case (state)
 			STATE_IDLE: begin	// Wait for request
 				rcv_byte_cnt <= 0;
@@ -295,6 +299,7 @@ module ethernet(
 									next_state <= STATE_ERROR;	// nothing to do
 								end else begin
 									sdram_send_cnt <= 0;
+									new_udp <= 1;
 									if (CMD_len > UDP_MAX_DATA) begin
 										ip_byte_len <= UDP_MAX_DATA + 40;
 										udp_length <= UDP_MAX_DATA + 20;
@@ -402,6 +407,10 @@ module ethernet(
 					if (!sdram_wait) begin
 						sdram_read <= 1;		// read the first block word from sdram
 						sdram_wait <= 1;
+						if (new_udp) begin
+							new_udp_read <= 1;
+							new_udp <= 0;
+						end
 					end
 				end
 				43 : tdata <= CMD_cmd[23:16];

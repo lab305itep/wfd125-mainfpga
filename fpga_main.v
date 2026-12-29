@@ -267,6 +267,7 @@ module fpga_main(
 	wire sdram_read;	// read one 32-bit word from SDRAM
 	wire [31:0] sdram_data;	// SDRAM data read
 	wire sdram_dvalid;	// SDRAM data valid
+	wire sdram_new_udp_read;	// invalidate SDRAM FIFO on new UDP read
 	wire [15:0] token_timer;	// maximum time between token records
 
 	always @ (posedge CLK125) begin
@@ -599,6 +600,7 @@ sdram (
     .eth_reg_data (sdram_reg_data),
     .eth_sdram_data (sdram_data),
     .eth_sdram_valid (sdram_dvalid),
+    .eth_new_udp_read (sdram_new_udp_read),
    // GTP data
 	// reciever clock 125 MHz
     .gtp_clk	(CLK125),
@@ -731,6 +733,7 @@ sdram (
 		.sdram_read(sdram_read),
 		.data(sdram_data),
 		.dvalid(sdram_dvalid),
+		.new_udp_read(sdram_new_udp_read),
 	// PHY interface
 		.rgmii_rx_clk(PHYRXCLK),
 		.rgmii_rxd(PHYRXD),
